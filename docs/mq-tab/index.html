@@ -69,7 +69,9 @@ body {
 .top {
   display: grid;
   grid-template-columns: auto 1fr auto;
-  align-items: end;
+  /* Align the view controls with the title's baseline rather than the
+     bottom of the artist line. */
+  align-items: baseline;
   gap: 4px 28px;
   padding: 14px 24px 18px;
 }
@@ -160,6 +162,8 @@ body {
   min-height: 0;
   min-width: 0;
 }
+/* Keep the sheet in the 1fr row even while #sections is hidden. */
+.stage > .sheet { grid-row: 2; }
 
 /* Section strip: one block per analysed section, width = number of bars */
 .sections { min-width: 0; padding-bottom: 12px; }
@@ -444,6 +448,10 @@ body {
 .switch[aria-pressed="true"] .switch__body::after { transform: translateY(-12px); }
 .switch[aria-pressed="true"] .switch__body { background: #0d1e17; }
 
+/* Small screens only: folds the tempo fader in and out. */
+.tempo-toggle { display: none; }
+.tempo-toggle__value { font-size: 13px; font-weight: 700; line-height: 16px; font-variant-numeric: tabular-nums; }
+
 .stop {
   display: grid;
   gap: 6px;
@@ -533,21 +541,38 @@ body {
   .tracks h2 { display: none; }
   .track { flex: none; }
   .track__name { max-width: 150px; }
-  .pedal-dock { grid-template-columns: 1fr; padding: 12px 16px 14px; }
+  /* Nothing to list before a file is open, and the heading is hidden here. */
+  .tracks.is-empty { display: none; }
+
+  /* Compact pedal, at most ~120 px: readout and play on one row, the
+     switches lie flat on the next, tempo folds out on demand. */
+  .pedal-dock { grid-template-columns: 1fr; padding: 6px 10px 8px; }
   .pedal-dock .pedal { grid-column: 1; }
-  .pedal { grid-template-columns: 1fr auto; gap: 14px 16px; padding: 14px 16px; }
+  .pedal { grid-template-columns: 1fr auto; gap: 8px 12px; padding: 8px 14px; border-radius: 12px; }
+  .readout { grid-auto-flow: column; align-items: center; justify-content: start; gap: 12px; }
+  .readout .name { font-size: 16px; }
   .controls {
     grid-column: 1 / -1;
     grid-row: 2;
     display: grid;
-    grid-template-columns: repeat(5, auto);
+    grid-template-columns: repeat(6, auto);
     justify-content: space-between;
-    gap: 14px 10px;
+    align-items: end;
+    gap: 8px 6px;
   }
-  .fader { grid-column: 1 / -1; }
+  .tempo-toggle { display: grid; }
+  .fader { display: none; grid-column: 1 / -1; order: 1; }
+  .pedal.is-tempo-open .fader { display: grid; grid-auto-flow: column; align-items: center; gap: 10px; }
+  .pedal.is-tempo-open .fader .silk { display: none; }
   .fader input { width: 100%; min-width: 220px; }
-  .footswitch__ring { width: 62px; height: 62px; }
-  .footswitch__cap { width: 42px; height: 42px; }
+  .switch, .stop { gap: 4px; }
+  .switch__body { width: 28px; height: 16px; border-radius: 8px; }
+  .switch__body::after { left: 2px; bottom: 2px; width: 12px; height: 12px; }
+  .switch[aria-pressed="true"] .switch__body::after { transform: translateX(12px); }
+  .stop__cap { width: 16px; height: 16px; }
+  .footswitch { grid-auto-flow: column; align-items: center; gap: 8px; }
+  .footswitch__ring { width: 44px; height: 44px; }
+  .footswitch__cap { width: 30px; height: 30px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -585,7 +610,7 @@ body {
   </header>
 
   <div class="desk">
-    <nav class="tracks" aria-label="Tracks">
+    <nav class="tracks is-empty" id="tracks" aria-label="Tracks">
       <h2>Tracks</h2>
       <ol id="trackList"><li class="hint">None yet.</li></ol>
     </nav>
@@ -620,7 +645,10 @@ body {
       </div>
 
       <div class="controls">
-        <label class="fader">
+        <button class="switch tempo-toggle" id="tempoBtn" type="button" aria-expanded="false" aria-controls="speedFader" title="Show the tempo fader">
+          <span class="tempo-toggle__value" id="tempoBtnOut">100%</span><span class="silk">tempo</span>
+        </button>
+        <label class="fader" id="speedFader">
           <input type="range" id="speed" min="25" max="150" step="5" value="100" aria-valuetext="100 percent">
           <span class="silk">tempo <output id="speedOut">100%</output></span>
         </label>
@@ -665,7 +693,8 @@ body {
     title: $("songTitle"), artist: $("songArtist"), trackList: $("trackList"),
     file: $("fileInput"), drop: $("drop"),
     play: $("playBtn"), playLabel: $("playLabel"), led: $("led"), stop: $("stopBtn"), time: $("time"),
-    speed: $("speed"), speedOut: $("speedOut"),
+    speed: $("speed"), speedOut: $("speedOut"), tempoBtn: $("tempoBtn"), tempoBtnOut: $("tempoBtnOut"),
+    tracks: $("tracks"),
     loop: $("loopBtn"), metro: $("metroBtn"), count: $("countBtn"), boxes: $("boxBtn"), key: $("boxKey"),
     sections: $("sections"), strip: $("sectionStrip"), detail: $("sectionDetail"), board: $("board"),
     stave: $("staveSel"), layout: $("layoutSel"),
@@ -710,6 +739,12 @@ body {
       enableUserInteraction: true,
     },
   });
+
+  // The header already shows title, artist and album; start the sheet with the music.
+  for (const k of ["ScoreTitle", "ScoreArtist", "ScoreAlbum"]) {
+    api.settings.notation.elements.set(alphaTab.NotationElement[k], false);
+  }
+  api.updateSettings();
 
   let score = null;
   let shownTrack = 0;
@@ -793,6 +828,7 @@ body {
 
   function buildTracks() {
     el.trackList.innerHTML = "";
+    el.tracks.classList.remove("is-empty");
     score.tracks.forEach((track, i) => {
       const label = track.name || "Track " + (i + 1);
       const li = document.createElement("li");
@@ -869,8 +905,17 @@ body {
   el.speed.addEventListener("input", () => {
     const v = Number(el.speed.value);
     el.speedOut.textContent = v + "%";
+    el.tempoBtnOut.textContent = v + "%";
     el.speed.setAttribute("aria-valuetext", v + " percent");
     api.playbackSpeed = v / 100;
+  });
+
+  // Small screens: the fader folds out under the switches.
+  el.tempoBtn.addEventListener("click", () => {
+    const open = el.tempoBtn.getAttribute("aria-expanded") !== "true";
+    el.tempoBtn.setAttribute("aria-expanded", String(open));
+    el.tempoBtn.title = open ? "Hide the tempo fader" : "Show the tempo fader";
+    el.play.closest(".pedal").classList.toggle("is-tempo-open", open);
   });
 
   function toggle(btn, apply) {
