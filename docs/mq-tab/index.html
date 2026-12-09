@@ -715,6 +715,8 @@ body {
   let shownTrack = 0;
   let zoom = 1;
   let soundReady = false;
+  let soundStatusShown = false;
+  let lastTimeKey = "";
 
   // ── Loading ──
   function loadFile(file) {
@@ -728,6 +730,8 @@ body {
       } catch (err) {
         showStatus("Could not open " + file.name + ": " + err.message, true);
       }
+    }).catch((err) => {
+      showStatus("Could not read " + file.name + ": " + (err && err.message ? err.message : err), true);
     });
   }
 
@@ -749,6 +753,9 @@ body {
   api.scoreLoaded.on((s) => {
     score = s;
     shownTrack = 0;
+    // New song: reset the time readout and wait for the new player state.
+    lastTimeKey = "";
+    el.time.textContent = "0:00 / 0:00";
     el.empty.hidden = true;
     el.title.classList.remove("is-empty");
     el.title.textContent = s.title || "Untitled";
@@ -762,8 +769,12 @@ body {
   api.renderStarted.on(() => showStatus("Drawing the score…", false, true));
   api.renderFinished.on(() => { el.status.hidden = true; });
 
-  api.soundFontLoaded.on(() => { soundReady = true; });
+  function hideSoundStatus() {
+    if (soundStatusShown) { soundStatusShown = false; el.status.hidden = true; }
+  }
+  api.soundFontLoaded.on(() => { soundReady = true; hideSoundStatus(); });
   api.playerReady.on(() => {
+    hideSoundStatus();
     el.play.disabled = false;
     el.stop.disabled = false;
     if (selectedSection >= 0) applySectionRange();
@@ -834,11 +845,12 @@ body {
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   };
 
-  let lastSecond = -1;
+  // Update when either the current second or the total length changes
+  // (the length changes with a new file and with the tempo).
   api.playerPositionChanged.on((e) => {
-    const sec = Math.floor(e.currentTime / 1000);
-    if (sec === lastSecond) return;
-    lastSecond = sec;
+    const key = Math.floor(e.currentTime / 1000) + "/" + Math.floor(e.endTime / 1000);
+    if (key === lastTimeKey) return;
+    lastTimeKey = key;
     el.time.textContent = fmt(e.currentTime) + " / " + fmt(e.endTime);
   });
 
@@ -849,7 +861,7 @@ body {
   });
 
   el.play.addEventListener("click", () => {
-    if (!soundReady) showStatus("Loading the sound bank…", false, true);
+    if (!soundReady) { soundStatusShown = true; showStatus("Loading the sound bank…", false, true); }
     api.playPause();
   });
   el.stop.addEventListener("click", () => api.stop());
@@ -866,7 +878,11 @@ body {
     btn.setAttribute("aria-pressed", String(on));
     apply(on);
   }
-  el.loop.addEventListener("click", () => toggle(el.loop, (on) => { api.isLooping = on; }));
+  el.loop.addEventListener("click", () => toggle(el.loop, (on) => {
+    api.isLooping = on;
+    // A manual choice while a section is picked is what clearing should restore.
+    if (selectedSection >= 0) loopBefore = on;
+  }));
   el.metro.addEventListener("click", () => toggle(el.metro, (on) => { api.metronomeVolume = on ? 1 : 0; }));
   el.count.addEventListener("click", () => toggle(el.count, (on) => { api.countInVolume = on ? 1 : 0; }));
 
@@ -1268,6 +1284,14 @@ body {
   el.zoomOut.addEventListener("click", () => setZoom(zoom - 0.1));
 
   // ── Keyboard ──
+  // After a mouse click, let go of focus so Space/Esc reach the transport
+  // instead of re-pressing the clicked button. Keyboard users keep focus.
+  document.addEventListener("pointerup", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const c = e.target.closest && e.target.closest("button, input[type=range]");
+    if (c) setTimeout(() => c.blur(), 0);
+  });
+
   document.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName)) return;
