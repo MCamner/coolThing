@@ -158,12 +158,17 @@ body {
 
 .stage {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   min-height: 0;
   min-width: 0;
 }
 /* Keep the sheet in the 1fr row even while #sections is hidden. */
-.stage > .sheet { grid-row: 2; }
+.stage > .sheet { grid-row: 3; }
+.stage > .sections { grid-row: 2; }
+.note-map { grid-row: 1; min-width: 0; padding-bottom: 12px; }
+.note-map p { margin: 0 0 6px; color: var(--plush-text); font-size: 13px; }
+.note-map .board { margin-top: 0; max-height: 260px; }
+.note-map svg { min-width: 920px; }
 
 /* Section strip: one block per analysed section, width = number of bars */
 .sections { min-width: 0; padding-bottom: 12px; }
@@ -530,7 +535,7 @@ body {
      let the page scroll, give the score a fixed share, keep the pedal docked. */
   html, body { height: auto; }
   body { min-height: 100%; }
-  .stage { grid-template-rows: auto auto; }
+  .stage { grid-template-rows: auto auto auto; }
   .sheet { height: 65vh; }
   .pedal-dock { position: sticky; bottom: 0; z-index: 5; }
   .top { grid-template-columns: 1fr; padding: 12px 16px 14px; }
@@ -604,6 +609,7 @@ body {
         <output id="zoomLabel" aria-label="Zoom">100%</output>
         <button class="btn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
       </span>
+      <button class="btn" id="noteMapBtn" type="button" aria-controls="noteMap" aria-expanded="false" aria-pressed="false">Notes 0–15</button>
       <label class="btn btn--open" for="fileInput">Open file</label>
       <input id="fileInput" type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.gp8,.musicxml,.xml,.mxl" hidden>
     </div>
@@ -616,6 +622,10 @@ body {
     </nav>
 
     <div class="stage">
+    <section class="note-map" id="noteMap" aria-label="Fretboard note reference" hidden>
+      <p id="noteMapCaption" aria-live="polite"></p>
+      <div class="board" id="noteMapBoard" tabindex="0" role="region" aria-label="Scrollable note map, frets 0 to 15"></div>
+    </section>
     <section class="sections" id="sections" aria-label="Sections" hidden>
       <div class="sections__strip" id="sectionStrip"></div>
       <p class="sections__detail" id="sectionDetail" aria-live="polite"></p>
@@ -680,6 +690,7 @@ body {
 
   <script src="https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.8.4/dist/alphaTab.js"></script>
   <script src="analysis.js"></script>
+  <script src="fretboard.js"></script>
   <script>
 // mq-tab — Guitar Pro reader and player on top of alphaTab.
 (function () {
@@ -788,6 +799,7 @@ body {
   api.scoreLoaded.on((s) => {
     score = s;
     shownTrack = 0;
+    window.MQFretboard.setTrack(s.tracks[0]);
     // New song: reset the time readout and wait for the new player state.
     lastTimeKey = "";
     el.time.textContent = "0:00 / 0:00";
@@ -866,6 +878,7 @@ body {
   function showTrack(i) {
     if (!score || i === shownTrack) return;
     shownTrack = i;
+    window.MQFretboard.setTrack(score.tracks[i]);
     dropHighlight();
     if (boxesOn) applyBoxes(i);
     api.renderTracks([score.tracks[i]]);

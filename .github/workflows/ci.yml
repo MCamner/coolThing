@@ -38,6 +38,9 @@ jobs:
       - name: Run Mega Tuner pitch tests
         run: node --test tests/test_mega_tuner_pitch.js
 
+      - name: Run MQ-TAB fretboard tests
+        run: node --test tests/test_mq_tab_fretboard.js
+
       - name: Run PromptImage smoke test
         run: ./tools/smoke-prompt-image.sh
 

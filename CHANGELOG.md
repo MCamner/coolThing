@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+* MQ-TAB Notes 0–15: toggle a note-name map through fret 15, following the selected track tuning and usable without an open file
+
 * MQ-TAB fretboard: shows the current section's boxes and scale notes and lights the notes being played; on small screens the page now scrolls with the pedal docked
 * MQ-TAB section strip: analysed sections above the score explain scale, boxes and uncoloured bars; picking one loops those bars
 * MQ-TAB boxes switch: colours tab numbers by pentatonic box using Pentabox's scale analysis on alphaTab's score model
