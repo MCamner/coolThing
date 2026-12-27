@@ -168,7 +168,9 @@ body {
 .note-map { grid-row: 1; min-width: 0; padding-bottom: 12px; }
 .note-map p { margin: 0 0 6px; color: var(--plush-text); font-size: 13px; }
 .note-map .board { margin-top: 0; max-height: 260px; }
-.note-map svg { min-width: 920px; }
+.note-map .board svg { min-width: 1312px; }
+.note-map .is-playing rect { fill: #f4c95d; stroke: #eef0ea; stroke-width: 2; }
+.note-map .is-playing text { fill: #1d1f24; }
 
 /* Section strip: one block per analysed section, width = number of bars */
 .sections { min-width: 0; padding-bottom: 12px; }
@@ -609,7 +611,7 @@ body {
         <output id="zoomLabel" aria-label="Zoom">100%</output>
         <button class="btn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
       </span>
-      <button class="btn" id="noteMapBtn" type="button" aria-controls="noteMap" aria-expanded="false" aria-pressed="false">Notes 0–15</button>
+      <button class="btn" id="noteMapBtn" type="button" aria-controls="noteMap" aria-expanded="false" aria-pressed="false">Notes 0–22</button>
       <label class="btn btn--open" for="fileInput">Open file</label>
       <input id="fileInput" type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.gp8,.musicxml,.xml,.mxl" hidden>
     </div>
@@ -624,7 +626,7 @@ body {
     <div class="stage">
     <section class="note-map" id="noteMap" aria-label="Fretboard note reference" hidden>
       <p id="noteMapCaption" aria-live="polite"></p>
-      <div class="board" id="noteMapBoard" tabindex="0" role="region" aria-label="Scrollable note map, frets 0 to 15"></div>
+      <div class="board" id="noteMapBoard" tabindex="0" role="region" aria-label="Scrollable note map, frets 0 to 22"></div>
     </section>
     <section class="sections" id="sections" aria-label="Sections" hidden>
       <div class="sections__strip" id="sectionStrip"></div>
@@ -759,6 +761,7 @@ body {
 
   let score = null;
   let shownTrack = 0;
+  let playbackActive = false;
   let zoom = 1;
   let soundReady = false;
   let soundStatusShown = false;
@@ -905,9 +908,13 @@ body {
 
   api.playerStateChanged.on((e) => {
     const playing = e.state === alphaTab.synth.PlayerState.Playing;
+    playbackActive = playing;
+    if (!playing) window.MQFretboard.clearPlayed();
     el.led.classList.toggle("is-on", playing);
     el.playLabel.textContent = playing ? "pause" : "play";
   });
+
+  api.playerFinished.on(() => window.MQFretboard.clearPlayed());
 
   el.play.addEventListener("click", () => {
     if (!soundReady) { soundStatusShown = true; showStatus("Loading the sound bank…", false, true); }
@@ -1262,6 +1269,7 @@ body {
 
   // Follow playback: switch to the section being played unless one is picked.
   api.playedBeatChanged.on((beat) => {
+    if (playbackActive) window.MQFretboard.setBeat(beat, shownTrack);
     if (!boxesOn || !beat || el.sections.hidden) return;
     if (selectedSection < 0) {
       const bar = beat.voice.bar.index;
