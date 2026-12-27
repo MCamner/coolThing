@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 
 * MQ-TAB note map follows playback with highlighted notes and horizontal following on mobile; pause, stop and track changes clear the highlights
 
-* MQ-TAB Notes 0–22: toggle a note-name map through fret 22, following the selected track tuning and usable without an open file
+* MQ-TAB Notes 0–24: toggle a note-name map through fret 24, following the selected track tuning and usable without an open file
 
 * MQ-TAB fretboard: shows the current section's boxes and scale notes and lights the notes being played; on small screens the page now scrolls with the pedal docked
 * MQ-TAB section strip: analysed sections above the score explain scale, boxes and uncoloured bars; picking one loops those bars

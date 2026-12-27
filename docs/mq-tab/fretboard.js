@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-  const LAST_FRET = 22;
+  const LAST_FRET = 24;
   const WIDTH = 35 + LAST_FRET * 56 + 45;
   const STANDARD = [64, 59, 55, 50, 45, 40]; // high to low
   function notesForTuning(tuning) {
@@ -28,9 +28,9 @@
   let played = [];
   function render() {
     const rows = notesForTuning(tuning);
-    caption.textContent = rows.length ? source + " · high string at top · open strings to fret 22 · # = sharp · highlighted notes are playing" : "No fretted strings on this track.";
+    caption.textContent = rows.length ? source + " · high string at top · open strings to fret 24 · # = sharp · highlighted notes are playing" : "No fretted strings on this track.";
     if (!rows.length) { board.replaceChildren(); return; }
-    let svg = '<svg viewBox="0 0 ' + WIDTH + ' ' + (rows.length * 30 + 40) + '" role="img" aria-label="Note names from open strings through fret 22">';
+    let svg = '<svg viewBox="0 0 ' + WIDTH + ' ' + (rows.length * 30 + 40) + '" role="img" aria-label="Note names from open strings through fret 24">';
     for (let fret = 0; fret <= LAST_FRET; fret++) {
       const x = 35 + fret * 56;
       svg += '<text x="' + x + '" y="18" text-anchor="middle" fill="#eef0ea" font-size="12">' + fret + '</text>';
